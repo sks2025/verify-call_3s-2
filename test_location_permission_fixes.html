@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Permission Fixes Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .test-button:hover {
+            background: #0056b3;
+        }
+        .test-button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>Location Permission Fixes Test</h1>
+    <p>This page tests the improved location permission handling with fallback mechanisms.</p>
+
+    <div class="test-section">
+        <h2>Test 1: Basic Location Permission Check</h2>
+        <button class="test-button" onclick="testBasicLocation()">Test Basic Location</button>
+        <div id="basic-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test 2: High Accuracy with Fallback</h2>
+        <button class="test-button" onclick="testHighAccuracyWithFallback()">Test High Accuracy + Fallback</button>
+        <div id="fallback-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test 3: Error Handling Simulation</h2>
+        <button class="test-button" onclick="testErrorHandling()">Test Error Handling</button>
+        <div id="error-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test 4: Permission State Changes</h2>
+        <button class="test-button" onclick="testPermissionStates()">Test Permission States</button>
+        <div id="permission-result" class="result" style="display: none;"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Log</h2>
+        <div id="test-log" class="log"></div>
+        <button class="test-button" onclick="clearLog()">Clear Log</button>
+    </div>
+
+    <script>
+        let logElement = document.getElementById('test-log');
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toISOString();
+            const logMessage = `[${timestamp}] ${type.toUpperCase()}: ${message}\n`;
+            logElement.textContent += logMessage;
+            logElement.scrollTop = logElement.scrollHeight;
+            console.log(message);
+        }
+
+        function clearLog() {
+            logElement.textContent = '';
+        }
+
+        function showResult(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `result ${type}`;
+            element.style.display = 'block';
+        }
+
+        // Test 1: Basic Location Permission Check
+        async function testBasicLocation() {
+            log('Starting basic location test...');
+            
+            if (!navigator.geolocation) {
+                showResult('basic-result', 'Geolocation is not supported by this browser', 'error');
+                log('Geolocation not supported', 'error');
+                return;
+            }
+
+            try {
+                const position = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    });
+                });
+
+                const { latitude, longitude, accuracy } = position.coords;
+                const message = `Location obtained: Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}, Accuracy: ${accuracy}m`;
+                showResult('basic-result', message, 'success');
+                log(`Basic location test successful: ${message}`, 'success');
+            } catch (error) {
+                const message = `Location failed: ${error.message} (Code: ${error.code})`;
+                showResult('basic-result', message, 'error');
+                log(`Basic location test failed: ${message}`, 'error');
+            }
+        }
+
+        // Test 2: High Accuracy with Fallback
+        async function testHighAccuracyWithFallback() {
+            log('Starting high accuracy with fallback test...');
+            
+            if (!navigator.geolocation) {
+                showResult('fallback-result', 'Geolocation is not supported by this browser', 'error');
+                return;
+            }
+
+            try {
+                // First try with high accuracy
+                const position = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: true,
+                        timeout: 15000,
+                        maximumAge: 0
+                    });
+                });
+
+                const { latitude, longitude, accuracy } = position.coords;
+                const message = `High accuracy location: Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}, Accuracy: ${accuracy}m`;
+                showResult('fallback-result', message, 'success');
+                log(`High accuracy test successful: ${message}`, 'success');
+            } catch (error) {
+                log(`High accuracy failed: ${error.message} (Code: ${error.code})`, 'warning');
+                
+                // Try fallback with lower accuracy
+                if (error.code === error.POSITION_UNAVAILABLE) {
+                    log('Trying fallback with lower accuracy...', 'info');
+                    
+                    try {
+                        const fallbackPosition = await new Promise((resolve, reject) => {
+                            navigator.geolocation.getCurrentPosition(resolve, reject, {
+                                enableHighAccuracy: false,
+                                timeout: 20000,
+                                maximumAge: 300000 // 5 minutes
+                            });
+                        });
+
+                        const { latitude, longitude, accuracy } = fallbackPosition.coords;
+                        const message = `Fallback location: Lat: ${latitude.toFixed(6)}, Lng: ${longitude.toFixed(6)}, Accuracy: ${accuracy}m`;
+                        showResult('fallback-result', message, 'warning');
+                        log(`Fallback test successful: ${message}`, 'success');
+                    } catch (fallbackError) {
+                        const message = `Both high accuracy and fallback failed: ${fallbackError.message}`;
+                        showResult('fallback-result', message, 'error');
+                        log(`Fallback test also failed: ${fallbackError.message}`, 'error');
+                    }
+                } else {
+                    const message = `Location failed: ${error.message} (Code: ${error.code})`;
+                    showResult('fallback-result', message, 'error');
+                    log(`Location test failed: ${message}`, 'error');
+                }
+            }
+        }
+
+        // Test 3: Error Handling Simulation
+        async function testErrorHandling() {
+            log('Starting error handling test...');
+            
+            const errorMessages = {
+                1: 'PERMISSION_DENIED - User denied location access',
+                2: 'POSITION_UNAVAILABLE - Location services unavailable',
+                3: 'TIMEOUT - Location request timed out'
+            };
+
+            let results = [];
+            
+            // Test different error scenarios
+            for (let i = 1; i <= 3; i++) {
+                try {
+                    // This will likely fail, but we want to see how errors are handled
+                    await new Promise((resolve, reject) => {
+                        navigator.geolocation.getCurrentPosition(resolve, reject, {
+                            enableHighAccuracy: true,
+                            timeout: 1000, // Very short timeout to trigger errors
+                            maximumAge: 0
+                        });
+                    });
+                    results.push(`Test ${i}: Success`);
+                } catch (error) {
+                    const errorMsg = errorMessages[error.code] || `Unknown error: ${error.message}`;
+                    results.push(`Test ${i}: ${errorMsg}`);
+                    log(`Error test ${i}: ${errorMsg}`, 'warning');
+                }
+            }
+
+            const message = results.join('\n');
+            showResult('error-result', message, 'info');
+            log('Error handling test completed', 'info');
+        }
+
+        // Test 4: Permission State Changes
+        async function testPermissionStates() {
+            log('Starting permission state test...');
+            
+            const states = ['checking', 'granted', 'denied', 'prompt'];
+            let results = [];
+
+            for (const state of states) {
+                try {
+                    // Simulate checking permission state
+                    const hasPermission = await new Promise((resolve) => {
+                        navigator.geolocation.getCurrentPosition(
+                            () => resolve(true),
+                            (error) => {
+                                if (error.code === error.PERMISSION_DENIED) {
+                                    resolve(false);
+                                } else {
+                                    resolve('prompt');
+                                }
+                            },
+                            { timeout: 1000, maximumAge: 0 }
+                        );
+                    });
+
+                    results.push(`State: ${state} - Result: ${hasPermission}`);
+                    log(`Permission state ${state}: ${hasPermission}`, 'info');
+                } catch (error) {
+                    results.push(`State: ${state} - Error: ${error.message}`);
+                    log(`Permission state ${state} error: ${error.message}`, 'warning');
+                }
+            }
+
+            const message = results.join('\n');
+            showResult('permission-result', message, 'info');
+            log('Permission state test completed', 'info');
+        }
+
+        // Initialize
+        log('Location Permission Fixes Test Page Loaded', 'info');
+        log('Browser: ' + navigator.userAgent, 'info');
+        log('Geolocation supported: ' + (navigator.geolocation ? 'Yes' : 'No'), 'info');
+    </script>
+</body>
+</html>
+
+
+
+

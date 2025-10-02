@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Recording with Claim ID</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 3px;
+            white-space: pre-wrap;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test Recording with Claim ID</h1>
+    
+    <div class="test-section">
+        <h3>Test 1: Save Recording with Claim ID</h3>
+        <p>This test will send a recording save request with claim_id: 123456</p>
+        <button onclick="testRecordingWithClaimId()">Test Recording Save</button>
+        <div id="result1" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 2: Get Recordings by Claim ID</h3>
+        <p>This test will retrieve all recordings for claim_id: 123456</p>
+        <button onclick="testGetRecordingsByClaimId()">Get Recordings</button>
+        <div id="result2" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 3: Get All Media by Claim ID</h3>
+        <p>This test will retrieve all media (images + recordings) for claim_id: 123456</p>
+        <button onclick="testGetMediaByClaimId()">Get All Media</button>
+        <div id="result3" class="result"></div>
+    </div>
+
+    <script>
+        const CLAIM_ID = 123456;
+        const MEETING_ID = "a104408c";
+        const SAMPLE_VIDEO_DATA = "dGVzdF92aWRlb19kYXRh"; // Base64 encoded "test_video_data"
+
+        async function testRecordingWithClaimId() {
+            const resultDiv = document.getElementById('result1');
+            resultDiv.textContent = 'Testing...';
+            resultDiv.className = 'result';
+
+            try {
+                const recordingData = {
+                    meeting_id: MEETING_ID,
+                    claim_id: CLAIM_ID,
+                    user_id: "test_user_001",
+                    user_name: "Test User",
+                    video_data: SAMPLE_VIDEO_DATA,
+                    video_format: "webm",
+                    duration_seconds: 15.5,
+                    recording_type: "screen"
+                };
+
+                console.log('📤 Sending recording data:', recordingData);
+
+                const response = await fetch('http://localhost:5000/api/webrtc/recordings/save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(recordingData)
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.textContent = `✅ Success! Recording saved with ID: ${result.id}\n\nResponse:\n${JSON.stringify(result, null, 2)}`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = `❌ Error: ${result.detail || 'Unknown error'}\n\nResponse:\n${JSON.stringify(result, null, 2)}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Network Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testGetRecordingsByClaimId() {
+            const resultDiv = document.getElementById('result2');
+            resultDiv.textContent = 'Testing...';
+            resultDiv.className = 'result';
+
+            try {
+                const response = await fetch(`http://localhost:5000/api/webrtc/claims/${CLAIM_ID}/recordings`);
+                const result = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.textContent = `✅ Success! Found ${result.total_recordings} recordings\n\nResponse:\n${JSON.stringify(result, null, 2)}`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = `❌ Error: ${result.detail || 'Unknown error'}\n\nResponse:\n${JSON.stringify(result, null, 2)}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Network Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testGetMediaByClaimId() {
+            const resultDiv = document.getElementById('result3');
+            resultDiv.textContent = 'Testing...';
+            resultDiv.className = 'result';
+
+            try {
+                const response = await fetch(`http://localhost:5000/api/webrtc/claims/${CLAIM_ID}/media`);
+                const result = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.textContent = `✅ Success! Found ${result.total_images} images and ${result.total_recordings} recordings\n\nResponse:\n${JSON.stringify(result, null, 2)}`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = `❌ Error: ${result.detail || 'Unknown error'}\n\nResponse:\n${JSON.stringify(result, null, 2)}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = `❌ Network Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Auto-run first test on page load
+        window.onload = function() {
+            console.log('🧪 Recording with Claim ID Test Page Loaded');
+            console.log('📋 Test Parameters:');
+            console.log('   Claim ID:', CLAIM_ID);
+            console.log('   Meeting ID:', MEETING_ID);
+        };
+    </script>
+</body>
+</html>

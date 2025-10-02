@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test WebSocket Connection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .button.success {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .button.error {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            background: #e8f4fd;
+            border-left: 4px solid #2196F3;
+        }
+        .success {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
+        }
+        .error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+        .info {
+            background: #fff3e0;
+            border-left-color: #ff9800;
+        }
+        .log {
+            background: #f5f5f5;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 10px 0;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-radius: 3px;
+        }
+        .log-sent {
+            background: #e3f2fd;
+            border-left: 3px solid #2196f3;
+        }
+        .log-received {
+            background: #e8f5e8;
+            border-left: 3px solid #4caf50;
+        }
+        .log-error {
+            background: #ffebee;
+            border-left: 3px solid #f44336;
+        }
+        .log-info {
+            background: #fff3e0;
+            border-left: 3px solid #ff9800;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔌 Test WebSocket Connection</h1>
+        <p>Test the WebSocket connection to the mock WebRTC server</p>
+        
+        <div class="status" id="status">
+            Ready to test WebSocket connection
+        </div>
+        
+        <div>
+            <button class="button success" onclick="testConnection()">
+                🔌 Test WebSocket Connection
+            </button>
+            
+            <button class="button" onclick="sendTestMessage()">
+                📤 Send Test Message
+            </button>
+            
+            <button class="button" onclick="sendJoinMessage()">
+                👋 Send Join Message
+            </button>
+            
+            <button class="button error" onclick="disconnect()">
+                ❌ Disconnect
+            </button>
+        </div>
+        
+        <div class="log" id="log">
+            <div class="log-entry log-info">Ready to test WebSocket connection...</div>
+        </div>
+        
+        <div id="results" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        let websocket = null;
+        const meetingId = 'test-meeting-123';
+        const userId = 'test-user-' + Math.random().toString(36).substring(2, 15);
+        
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+        
+        function addLog(message, type = 'info') {
+            const logEl = document.getElementById('log');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(logEntry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        function addResult(message, type = 'info') {
+            const resultsEl = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `status ${type}`;
+            resultDiv.textContent = message;
+            resultsEl.appendChild(resultDiv);
+        }
+        
+        function testConnection() {
+            if (websocket && websocket.readyState === WebSocket.OPEN) {
+                addLog('WebSocket already connected', 'info');
+                return;
+            }
+            
+            const wsUrl = `ws://localhost:8001/api/webrtc/ws/${meetingId}/${userId}`;
+            addLog(`Connecting to: ${wsUrl}`, 'info');
+            updateStatus('Connecting to WebSocket server...', 'info');
+            
+            try {
+                websocket = new WebSocket(wsUrl);
+                
+                websocket.onopen = function(event) {
+                    addLog('✅ WebSocket connected successfully!', 'success');
+                    updateStatus('✅ WebSocket connected successfully!', 'success');
+                    addResult('WebSocket connection established', 'success');
+                };
+                
+                websocket.onmessage = function(event) {
+                    try {
+                        const message = JSON.parse(event.data);
+                        addLog(`📨 Received: ${JSON.stringify(message, null, 2)}`, 'received');
+                        
+                        if (message.type === 'welcome') {
+                            addResult(`Welcome message: ${message.message}`, 'success');
+                        } else if (message.type === 'participant-joined') {
+                            addResult(`Participant joined: ${message.user_id}`, 'success');
+                        } else if (message.type === 'echo') {
+                            addResult(`Echo received: ${JSON.stringify(message.original)}`, 'info');
+                        }
+                    } catch (error) {
+                        addLog(`❌ Error parsing message: ${error.message}`, 'error');
+                    }
+                };
+                
+                websocket.onclose = function(event) {
+                    addLog(`🔌 WebSocket closed: ${event.code} - ${event.reason}`, 'info');
+                    updateStatus('WebSocket connection closed', 'info');
+                };
+                
+                websocket.onerror = function(error) {
+                    addLog(`❌ WebSocket error: ${error}`, 'error');
+                    updateStatus('❌ WebSocket connection failed', 'error');
+                    addResult('WebSocket connection failed. Check if server is running.', 'error');
+                };
+                
+            } catch (error) {
+                addLog(`❌ Error creating WebSocket: ${error.message}`, 'error');
+                updateStatus('❌ Failed to create WebSocket connection', 'error');
+            }
+        }
+        
+        function sendTestMessage() {
+            if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                addLog('❌ WebSocket not connected', 'error');
+                return;
+            }
+            
+            const message = {
+                type: 'test',
+                data: {
+                    message: 'Hello from client!',
+                    timestamp: new Date().toISOString()
+                },
+                from: userId,
+                meetingId: meetingId
+            };
+            
+            addLog(`📤 Sending: ${JSON.stringify(message, null, 2)}`, 'sent');
+            websocket.send(JSON.stringify(message));
+        }
+        
+        function sendJoinMessage() {
+            if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                addLog('❌ WebSocket not connected', 'error');
+                return;
+            }
+            
+            const message = {
+                type: 'join',
+                data: {
+                    name: 'Test User',
+                    isVideoOn: true,
+                    isAudioOn: true
+                },
+                from: userId,
+                meetingId: meetingId
+            };
+            
+            addLog(`📤 Sending join: ${JSON.stringify(message, null, 2)}`, 'sent');
+            websocket.send(JSON.stringify(message));
+        }
+        
+        function disconnect() {
+            if (websocket) {
+                websocket.close();
+                websocket = null;
+                addLog('🔌 Disconnected from WebSocket', 'info');
+                updateStatus('Disconnected from WebSocket', 'info');
+            }
+        }
+        
+        // Test connection on page load
+        window.onload = function() {
+            addLog('Page loaded, ready to test WebSocket connection', 'info');
+            updateStatus('Ready to test WebSocket connection', 'info');
+        };
+        
+        // Clean up on page unload
+        window.addEventListener('beforeunload', function() {
+            if (websocket) {
+                websocket.close();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Video Call Access Without Login</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+            transition: transform 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .button.doctor {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .button.patient {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            background: #e8f4fd;
+            border-left: 4px solid #2196F3;
+        }
+        .success {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
+        }
+        .error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+        .info {
+            background: #fff3e0;
+            border-left-color: #ff9800;
+        }
+        .test-section {
+            margin: 30px 0;
+            padding: 20px;
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+        }
+        .test-section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .url-display {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            word-break: break-all;
+            margin: 10px 0;
+        }
+        .role-indicator {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            margin: 5px;
+        }
+        .role-doctor {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        .role-patient {
+            background: #e8f5e8;
+            color: #388e3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 Test Video Call Access Without Login</h1>
+        <p>Test the video call functionality with automatic role detection based on login status</p>
+        
+        <div class="status" id="status">
+            Ready to test video call access
+        </div>
+        
+        <div class="test-section">
+            <h3>🔗 Test Direct Video Call Links</h3>
+            <p>These links work without login and auto-detect role:</p>
+            
+            <div class="url-display" id="meetingUrl">
+                http://localhost:3000/video-call?meeting=806a208e
+            </div>
+            
+            <button class="button" onclick="testDirectAccess()">
+                🚀 Test Direct Access (Auto Role Detection)
+            </button>
+            
+            <button class="button doctor" onclick="testAsDoctor()">
+                👨‍⚕️ Test as Doctor (Logged In)
+            </button>
+            
+            <button class="button patient" onclick="testAsPatient()">
+                👤 Test as Patient (Not Logged In)
+            </button>
+        </div>
+        
+        <div class="test-section">
+            <h3>🧪 Role Detection Logic</h3>
+            <p>The system automatically detects roles based on login status:</p>
+            
+            <div class="role-indicator role-doctor">
+                👨‍⚕️ Logged In User → Doctor Role
+            </div>
+            <div class="role-indicator role-patient">
+                👤 Not Logged In → Patient Role
+            </div>
+            
+            <p><strong>Features:</strong></p>
+            <ul>
+                <li>✅ No login required to access video call</li>
+                <li>✅ Automatic role detection</li>
+                <li>✅ Visual role indicators in UI</li>
+                <li>✅ Different navigation after call ends</li>
+                <li>✅ Works on both desktop and mobile</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h3>📱 Test Different Scenarios</h3>
+            
+            <button class="button" onclick="testWithClaim()">
+                🏥 Test with Claim ID
+            </button>
+            
+            <button class="button" onclick="testAutoJoin()">
+                ⚡ Test Auto-Join
+            </button>
+            
+            <button class="button" onclick="testMobileView()">
+                📱 Test Mobile View
+            </button>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔧 Manual Testing Steps</h3>
+            <ol>
+                <li><strong>Without Login:</strong> Open video call link → Should show as Patient</li>
+                <li><strong>With Login:</strong> Login first, then open link → Should show as Doctor</li>
+                <li><strong>Role Override:</strong> Add <code>?role=doctor</code> to URL → Force Doctor role</li>
+                <li><strong>Role Override:</strong> Add <code>?role=patient</code> to URL → Force Patient role</li>
+            </ol>
+        </div>
+        
+        <div id="results" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:3000';
+        const MEETING_ID = '806a208e';
+        
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+        
+        function addResult(message, type = 'info') {
+            const resultsEl = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `status ${type}`;
+            resultDiv.textContent = message;
+            resultsEl.appendChild(resultDiv);
+        }
+        
+        function testDirectAccess() {
+            const url = `${BASE_URL}/video-call?meeting=${MEETING_ID}`;
+            updateStatus('Testing direct access with auto role detection...', 'info');
+            addResult(`Opening: ${url}`, 'info');
+            addResult('Expected: Auto-detect role based on login status', 'info');
+            window.open(url, '_blank');
+        }
+        
+        function testAsDoctor() {
+            const url = `${BASE_URL}/video-call?meeting=${MEETING_ID}&role=doctor`;
+            updateStatus('Testing as Doctor role...', 'info');
+            addResult(`Opening: ${url}`, 'info');
+            addResult('Expected: Show as Doctor with blue indicator', 'info');
+            window.open(url, '_blank');
+        }
+        
+        function testAsPatient() {
+            const url = `${BASE_URL}/video-call?meeting=${MEETING_ID}&role=patient`;
+            updateStatus('Testing as Patient role...', 'info');
+            addResult(`Opening: ${url}`, 'info');
+            addResult('Expected: Show as Patient with green indicator', 'info');
+            window.open(url, '_blank');
+        }
+        
+        function testWithClaim() {
+            const url = `${BASE_URL}/video-call?meeting=${MEETING_ID}&role=patient&claim=123456`;
+            updateStatus('Testing with Claim ID...', 'info');
+            addResult(`Opening: ${url}`, 'info');
+            addResult('Expected: After call ends, navigate based on login status', 'info');
+            window.open(url, '_blank');
+        }
+        
+        function testAutoJoin() {
+            const url = `${BASE_URL}/video-call?meeting=${MEETING_ID}&role=patient&autojoin=true`;
+            updateStatus('Testing auto-join functionality...', 'info');
+            addResult(`Opening: ${url}`, 'info');
+            addResult('Expected: Automatically join the meeting', 'info');
+            window.open(url, '_blank');
+        }
+        
+        function testMobileView() {
+            const url = `${BASE_URL}/video-call?meeting=${MEETING_ID}&role=patient`;
+            updateStatus('Testing mobile view...', 'info');
+            addResult(`Opening: ${url}`, 'info');
+            addResult('Expected: Responsive mobile interface with role indicator', 'info');
+            addResult('Tip: Use browser dev tools to simulate mobile device', 'info');
+            window.open(url, '_blank');
+        }
+        
+        // Update meeting URL display
+        document.getElementById('meetingUrl').textContent = `${BASE_URL}/video-call?meeting=${MEETING_ID}`;
+        
+        // Show current status
+        updateStatus('✅ Video call page is now accessible without login!', 'success');
+        addResult('🎯 Key Features:', 'success');
+        addResult('• No authentication required', 'success');
+        addResult('• Automatic role detection (Doctor/Patient)', 'success');
+        addResult('• Visual role indicators in UI', 'success');
+        addResult('• Smart navigation after call ends', 'success');
+    </script>
+</body>
+</html>

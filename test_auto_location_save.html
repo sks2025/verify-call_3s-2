@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Auto Location Save on Video On</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 3px;
+            white-space: pre-wrap;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        video {
+            width: 100%;
+            max-width: 400px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .video-container {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .status.video-on { background: #d4edda; color: #155724; }
+        .status.video-off { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test Auto Location Save on Video On</h1>
+    
+    <div class="test-section">
+        <h3>📹 Video Stream Test</h3>
+        <p>This test demonstrates automatic location saving when video is turned on.</p>
+        
+        <div class="video-container">
+            <video id="localVideo" autoplay muted playsinline></video>
+            <div id="videoStatus" class="status video-off">Video: OFF</div>
+        </div>
+        
+        <button id="startVideo" onclick="startVideo()">Start Video</button>
+        <button id="stopVideo" onclick="stopVideo()" disabled>Stop Video</button>
+        <button id="toggleVideo" onclick="toggleVideo()">Toggle Video</button>
+        
+        <div id="videoResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>📍 Location Test</h3>
+        <p>Test location capture and saving functionality.</p>
+        
+        <button onclick="testLocationCapture()">Test Location Capture</button>
+        <button onclick="testLocationSave()">Test Location Save</button>
+        
+        <div id="locationResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>🔗 Combined Test</h3>
+        <p>Test automatic location saving when video is turned on.</p>
+        
+        <button onclick="testAutoLocationSave()">Test Auto Location Save</button>
+        
+        <div id="combinedResult" class="result"></div>
+    </div>
+
+    <script>
+        const CLAIM_ID = 123456;
+        const USER_ROLE = 'doctor';
+        let localStream = null;
+        let isVideoOn = false;
+
+        // Initialize video stream
+        async function startVideo() {
+            try {
+                const resultDiv = document.getElementById('videoResult');
+                resultDiv.textContent = 'Starting video...';
+                resultDiv.className = 'result info';
+
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480 },
+                    audio: false
+                });
+
+                const video = document.getElementById('localVideo');
+                video.srcObject = localStream;
+                
+                isVideoOn = true;
+                updateVideoStatus();
+                updateButtons();
+                
+                resultDiv.textContent = '✅ Video started successfully!';
+                resultDiv.className = 'result success';
+                
+            } catch (error) {
+                const resultDiv = document.getElementById('videoResult');
+                resultDiv.textContent = `❌ Error starting video: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        function stopVideo() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+                
+                const video = document.getElementById('localVideo');
+                video.srcObject = null;
+                
+                isVideoOn = false;
+                updateVideoStatus();
+                updateButtons();
+                
+                const resultDiv = document.getElementById('videoResult');
+                resultDiv.textContent = '✅ Video stopped successfully!';
+                resultDiv.className = 'result success';
+            }
+        }
+
+        function toggleVideo() {
+            if (localStream) {
+                const videoTracks = localStream.getVideoTracks();
+                const wasVideoOn = isVideoOn;
+                
+                videoTracks.forEach(track => {
+                    track.enabled = !track.enabled;
+                });
+                
+                isVideoOn = !isVideoOn;
+                updateVideoStatus();
+                
+                // If video was turned ON, save location automatically
+                if (!wasVideoOn && isVideoOn) {
+                    console.log('📹 Video turned ON - saving location automatically...');
+                    saveLocationToBackend(USER_ROLE);
+                }
+                
+                const resultDiv = document.getElementById('videoResult');
+                resultDiv.textContent = `✅ Video ${isVideoOn ? 'enabled' : 'disabled'} successfully!`;
+                resultDiv.className = 'result success';
+            }
+        }
+
+        function updateVideoStatus() {
+            const statusDiv = document.getElementById('videoStatus');
+            statusDiv.textContent = `Video: ${isVideoOn ? 'ON' : 'OFF'}`;
+            statusDiv.className = `status ${isVideoOn ? 'video-on' : 'video-off'}`;
+        }
+
+        function updateButtons() {
+            document.getElementById('startVideo').disabled = isVideoOn;
+            document.getElementById('stopVideo').disabled = !isVideoOn;
+        }
+
+        // Location functions
+        async function getCurrentLocation() {
+            return new Promise((resolve, reject) => {
+                if (!navigator.geolocation) {
+                    reject(new Error('Geolocation is not supported by this browser'));
+                    return;
+                }
+
+                const options = {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 300000 // 5 minutes
+                };
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        resolve({
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude,
+                            accuracy: position.coords.accuracy
+                        });
+                    },
+                    (error) => reject(error),
+                    options
+                );
+            });
+        }
+
+        async function saveLocationToBackend(userRole) {
+            try {
+                console.log('📍 Getting current location...');
+                const location = await getCurrentLocation();
+                console.log('📍 Location obtained:', location);
+
+                const locationData = {
+                    claim_id: CLAIM_ID,
+                    user_role: userRole,
+                    latitude: location.latitude,
+                    longitude: location.longitude,
+                    accuracy: location.accuracy,
+                    address: `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`
+                };
+
+                console.log('📍 Saving location to backend:', locationData);
+
+                const response = await fetch('http://localhost:5000/api/webrtc/locations/save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(locationData)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`Failed to save location: ${errorData.detail || 'Unknown error'}`);
+                }
+
+                const result = await response.json();
+                console.log('✅ Location saved successfully:', result);
+                
+                return result;
+                
+            } catch (error) {
+                console.error('❌ Error saving location:', error);
+                throw error;
+            }
+        }
+
+        // Test functions
+        async function testLocationCapture() {
+            const resultDiv = document.getElementById('locationResult');
+            resultDiv.textContent = 'Testing location capture...';
+            resultDiv.className = 'result info';
+
+            try {
+                const location = await getCurrentLocation();
+                resultDiv.textContent = `✅ Location captured successfully!\n\nLatitude: ${location.latitude}\nLongitude: ${location.longitude}\nAccuracy: ${location.accuracy} meters`;
+                resultDiv.className = 'result success';
+            } catch (error) {
+                resultDiv.textContent = `❌ Error capturing location: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testLocationSave() {
+            const resultDiv = document.getElementById('locationResult');
+            resultDiv.textContent = 'Testing location save...';
+            resultDiv.className = 'result info';
+
+            try {
+                const result = await saveLocationToBackend(USER_ROLE);
+                resultDiv.textContent = `✅ Location saved successfully!\n\nResponse:\n${JSON.stringify(result, null, 2)}`;
+                resultDiv.className = 'result success';
+            } catch (error) {
+                resultDiv.textContent = `❌ Error saving location: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testAutoLocationSave() {
+            const resultDiv = document.getElementById('combinedResult');
+            resultDiv.textContent = 'Testing automatic location save when video is turned on...';
+            resultDiv.className = 'result info';
+
+            try {
+                // Start video first
+                if (!localStream) {
+                    await startVideo();
+                }
+                
+                // Turn off video
+                if (isVideoOn) {
+                    toggleVideo();
+                    await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second
+                }
+                
+                // Turn on video (this should trigger location save)
+                console.log('🔄 Turning on video to trigger auto location save...');
+                toggleVideo();
+                
+                resultDiv.textContent = '✅ Auto location save test completed! Check console for location save logs.';
+                resultDiv.className = 'result success';
+                
+            } catch (error) {
+                resultDiv.textContent = `❌ Error in auto location save test: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Initialize page
+        window.onload = function() {
+            console.log('🧪 Auto Location Save Test Page Loaded');
+            console.log('📋 Test Parameters:');
+            console.log('   Claim ID:', CLAIM_ID);
+            console.log('   User Role:', USER_ROLE);
+            console.log('   Auto location save will trigger when video is turned ON');
+        };
+    </script>
+</body>
+</html>

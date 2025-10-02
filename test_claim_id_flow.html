@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Claim ID Flow</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .header {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .success {
+            color: green;
+            background: #e6ffe6;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .error {
+            color: red;
+            background: #ffe6e6;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .info {
+            background: #e6f3ff;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 Test Claim ID Flow</h1>
+            <p>Test the complete flow from URL parameters to API call</p>
+        </div>
+        
+        <div class="info">
+            <h3>📋 How to Test:</h3>
+            <ol>
+                <li>Enter a claim ID below</li>
+                <li>Click "Generate Video Call URL" to create a test URL</li>
+                <li>Click "Test API Call" to simulate the dual image capture</li>
+                <li>Check the console logs to see if claim_id is being passed correctly</li>
+            </ol>
+        </div>
+        
+        <div class="form-group">
+            <label for="claimId">Claim ID:</label>
+            <input type="number" id="claimId" placeholder="Enter claim ID (e.g., 123)" value="123">
+        </div>
+        
+        <div class="form-group">
+            <label for="meetingId">Meeting ID:</label>
+            <input type="text" id="meetingId" placeholder="Enter meeting ID" value="test_meeting_456">
+        </div>
+        
+        <button onclick="generateVideoCallUrl()">🔗 Generate Video Call URL</button>
+        <button onclick="testApiCall()">📸 Test API Call</button>
+        <button onclick="clearResults()">🗑️ Clear Results</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        function generateVideoCallUrl() {
+            const claimId = document.getElementById('claimId').value;
+            const meetingId = document.getElementById('meetingId').value;
+            
+            if (!claimId) {
+                showResult('Please enter a claim ID', 'error');
+                return;
+            }
+            
+            // Generate the video call URL with claim_id parameter
+            const baseUrl = window.location.origin;
+            const videoCallUrl = `${baseUrl}/video-call?meeting=${meetingId}&claim=${claimId}&role=doctor`;
+            
+            showResult(`Generated Video Call URL:\n${videoCallUrl}\n\nCopy this URL and open it in a new tab to test the video call with claim_id.`, 'success');
+        }
+        
+        async function testApiCall() {
+            const claimId = document.getElementById('claimId').value;
+            const meetingId = document.getElementById('meetingId').value;
+            
+            if (!claimId) {
+                showResult('Please enter a claim ID', 'error');
+                return;
+            }
+            
+            showResult('Testing API call...', 'info');
+            
+            try {
+                // Sample base64 image data (1x1 pixel PNG)
+                const sampleImageData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+                
+                const requestData = {
+                    meeting_id: meetingId,
+                    claim_id: parseInt(claimId), // Convert to number
+                    doctor_image_data: sampleImageData,
+                    patient_image_data: sampleImageData,
+                    image_format: "png"
+                };
+                
+                console.log('🚀 Sending API request with data:', requestData);
+                
+                const response = await fetch('http://localhost:5000/api/webrtc/images/capture-dual', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                console.log('✅ API response:', result);
+                
+                showResult(`✅ API Call Successful!\n\nRequest Data:\n${JSON.stringify(requestData, null, 2)}\n\nResponse:\n${JSON.stringify(result, null, 2)}`, 'success');
+                
+            } catch (error) {
+                console.error('❌ API call failed:', error);
+                showResult(`❌ API Call Failed:\n${error.message}`, 'error');
+            }
+        }
+        
+        function showResult(message, type) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = `<div class="${type}">${message}</div>`;
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+        
+        // Auto-fill with URL parameters if present
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const claimId = urlParams.get('claim');
+            const meetingId = urlParams.get('meeting');
+            
+            if (claimId) {
+                document.getElementById('claimId').value = claimId;
+            }
+            if (meetingId) {
+                document.getElementById('meetingId').value = meetingId;
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Without API Server</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background: #e8f4fd;
+            border-left: 4px solid #2196F3;
+        }
+        .success {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
+        }
+        .error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+        .info {
+            background: #fff3e0;
+            border-left-color: #ff9800;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Test Without API Server</h1>
+        <p>Test the WebRTC functionality without depending on the main API server</p>
+        
+        <div class="status" id="status">
+            Ready to test without API server
+        </div>
+        
+        <button class="button" onclick="testMockServer()">
+            🧪 Test Mock WebRTC Server
+        </button>
+        
+        <button class="button" onclick="testMeetingCreation()">
+            🎥 Test Meeting Creation
+        </button>
+        
+        <button class="button" onclick="testRedirect()">
+            🔗 Test Redirect to Video Call
+        </button>
+        
+        <button class="button" onclick="testLocalStorage()">
+            💾 Test Local Storage
+        </button>
+        
+        <div id="results" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        const MOCK_SERVER_URL = 'http://localhost:8001/api/webrtc';
+        
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+        
+        function addResult(message, type = 'info') {
+            const resultsEl = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `status ${type}`;
+            resultDiv.textContent = message;
+            resultsEl.appendChild(resultDiv);
+        }
+        
+        async function testMockServer() {
+            updateStatus('Testing mock WebRTC server...', 'info');
+            
+            try {
+                const response = await fetch(`${MOCK_SERVER_URL}/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    updateStatus('✅ Mock WebRTC server is running!', 'success');
+                    addResult(`Server Status: ${data.status}, Active Meetings: ${data.active_meetings}`, 'success');
+                } else {
+                    updateStatus('❌ Mock WebRTC server not responding', 'error');
+                    addResult(`HTTP ${response.status}: ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                updateStatus('❌ Cannot connect to mock WebRTC server', 'error');
+                addResult(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testMeetingCreation() {
+            updateStatus('Testing meeting creation...', 'info');
+            
+            try {
+                const response = await fetch(`${MOCK_SERVER_URL}/meetings/create`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        meeting_name: 'Test Meeting Without API',
+                        user_name: 'Test User',
+                        user_email: 'test@example.com',
+                        is_private: false,
+                        max_participants: 10
+                    })
+                });
+                
+                if (response.ok) {
+                    const meeting = await response.json();
+                    updateStatus('✅ Meeting created successfully!', 'success');
+                    addResult(`Meeting ID: ${meeting.meeting_id}`, 'success');
+                    addResult(`Meeting Name: ${meeting.meeting_name}`, 'success');
+                    addResult(`Created By: ${meeting.created_by}`, 'success');
+                    
+                    // Store meeting ID for redirect test
+                    window.testMeetingId = meeting.meeting_id;
+                } else {
+                    updateStatus('❌ Failed to create meeting', 'error');
+                    addResult(`HTTP ${response.status}: ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                updateStatus('❌ Error creating meeting', 'error');
+                addResult(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        function testRedirect() {
+            updateStatus('Testing redirect functionality...', 'info');
+            
+            if (!window.testMeetingId) {
+                updateStatus('❌ No meeting ID available. Create a meeting first.', 'error');
+                addResult('Please run "Test Meeting Creation" first', 'error');
+                return;
+            }
+            
+            const videoCallUrl = `/video-call?meeting=${window.testMeetingId}&role=doctor&claim=123&autojoin=true`;
+            
+            try {
+                // Test if we can construct the URL
+                const fullUrl = window.location.origin + videoCallUrl;
+                updateStatus('✅ Redirect URL constructed successfully!', 'success');
+                addResult(`Redirect URL: ${fullUrl}`, 'success');
+                
+                // Ask user if they want to redirect
+                const shouldRedirect = confirm('Do you want to test the redirect now?');
+                if (shouldRedirect) {
+                    window.location.href = videoCallUrl;
+                } else {
+                    addResult('Redirect test skipped by user', 'info');
+                }
+            } catch (error) {
+                updateStatus('❌ Error constructing redirect URL', 'error');
+                addResult(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        function testLocalStorage() {
+            updateStatus('Testing local storage functionality...', 'info');
+            
+            try {
+                // Test localStorage operations
+                const testData = {
+                    claimId: 123456,
+                    patientMobile: '+91-9876543210',
+                    hospitalCity: 'Mumbai',
+                    claimNumber: '123456'
+                };
+                
+                // Save test data
+                localStorage.setItem('test_claim_data', JSON.stringify(testData));
+                addResult('✅ Test data saved to localStorage', 'success');
+                
+                // Retrieve test data
+                const retrievedData = JSON.parse(localStorage.getItem('test_claim_data'));
+                if (retrievedData && retrievedData.claimId === testData.claimId) {
+                    addResult('✅ Test data retrieved from localStorage', 'success');
+                    addResult(`Retrieved: ${JSON.stringify(retrievedData)}`, 'success');
+                } else {
+                    addResult('❌ Failed to retrieve test data', 'error');
+                }
+                
+                // Clean up
+                localStorage.removeItem('test_claim_data');
+                addResult('✅ Test data cleaned up', 'success');
+                
+                updateStatus('✅ Local storage test completed successfully!', 'success');
+            } catch (error) {
+                updateStatus('❌ Local storage test failed', 'error');
+                addResult(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Test mock server on page load
+        window.onload = function() {
+            testMockServer();
+        };
+    </script>
+</body>
+</html>

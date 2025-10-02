@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Redirect to Video Call</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background: #e8f4fd;
+            border-left: 4px solid #2196F3;
+        }
+        .success {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
+        }
+        .error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 Test Video Call Redirect</h1>
+        <p>Test the redirect functionality to the video call page</p>
+        
+        <div class="status" id="status">
+            Ready to test redirect functionality
+        </div>
+        
+        <button class="button" onclick="testRedirect()">
+            🚀 Test Redirect to Video Call
+        </button>
+        
+        <button class="button" onclick="testNewTab()">
+            🆕 Test Open in New Tab
+        </button>
+        
+        <button class="button" onclick="testWithMeetingId()">
+            🎯 Test with Real Meeting ID
+        </button>
+        
+        <div id="meetingInfo" style="display: none; margin-top: 20px;">
+            <h3>Meeting Information</h3>
+            <p><strong>Meeting ID:</strong> <span id="meetingId"></span></p>
+            <p><strong>Patient Link:</strong> <span id="patientLink"></span></p>
+            <p><strong>Doctor Link:</strong> <span id="doctorLink"></span></p>
+        </div>
+    </div>
+
+    <script>
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+        
+        function testRedirect() {
+            updateStatus('Testing redirect to video call page...', 'info');
+            
+            // Test redirect to video call page
+            const videoCallUrl = '/video-call?meeting=test123&role=doctor&claim=123&autojoin=true';
+            
+            try {
+                // Try using window.location
+                window.location.href = videoCallUrl;
+                updateStatus('✅ Redirect initiated successfully!', 'success');
+            } catch (error) {
+                updateStatus(`❌ Redirect failed: ${error.message}`, 'error');
+            }
+        }
+        
+        function testNewTab() {
+            updateStatus('Testing open in new tab...', 'info');
+            
+            const videoCallUrl = '/video-call?meeting=test123&role=doctor&claim=123&autojoin=true';
+            
+            try {
+                const newWindow = window.open(videoCallUrl, '_blank');
+                if (newWindow) {
+                    updateStatus('✅ Opened in new tab successfully!', 'success');
+                } else {
+                    updateStatus('❌ Failed to open in new tab (popup blocked?)', 'error');
+                }
+            } catch (error) {
+                updateStatus(`❌ Error opening new tab: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testWithMeetingId() {
+            updateStatus('Creating real meeting and testing redirect...', 'info');
+            
+            try {
+                // Create a real meeting
+                const response = await fetch('http://localhost:8001/api/webrtc/meetings/create', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        meeting_name: 'Test Redirect Meeting',
+                        user_name: 'Test User',
+                        user_email: 'test@example.com',
+                        is_private: false,
+                        max_participants: 10
+                    })
+                });
+                
+                if (response.ok) {
+                    const meeting = await response.json();
+                    const meetingId = meeting.meeting_id;
+                    
+                    // Generate links
+                    const baseUrl = window.location.origin;
+                    const patientLink = `${baseUrl}/video-call?meeting=${meetingId}&role=patient&claim=123`;
+                    const doctorLink = `${baseUrl}/video-call?meeting=${meetingId}&role=doctor&claim=123`;
+                    
+                    // Display meeting info
+                    document.getElementById('meetingId').textContent = meetingId;
+                    document.getElementById('patientLink').textContent = patientLink;
+                    document.getElementById('doctorLink').textContent = doctorLink;
+                    document.getElementById('meetingInfo').style.display = 'block';
+                    
+                    updateStatus('✅ Real meeting created! Click the doctor link to test redirect.', 'success');
+                    
+                    // Auto-redirect after 2 seconds
+                    setTimeout(() => {
+                        window.location.href = doctorLink;
+                    }, 2000);
+                    
+                } else {
+                    updateStatus('❌ Failed to create meeting', 'error');
+                }
+            } catch (error) {
+                updateStatus(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Test if we're on the right domain
+        window.onload = function() {
+            if (window.location.hostname === 'localhost' && window.location.port === '3000') {
+                updateStatus('✅ Running on React dev server - redirect should work!', 'success');
+            } else {
+                updateStatus('⚠️ Not running on React dev server - redirect may not work', 'error');
+            }
+        };
+    </script>
+</body>
+</html>

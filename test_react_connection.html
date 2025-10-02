@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>React Connection Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+        }
+        .container {
+            background: #2a2a2a;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin: 10px;
+        }
+        .test-btn { background: #4CAF50; color: white; }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .success { background: #4CAF50; }
+        .error { background: #f44336; }
+        .info { background: #2196F3; }
+        .log {
+            background: #1a1a1a;
+            border: 1px solid #444;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 20px 0;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 React Connection Test</h1>
+        <p>Test if React app can connect to the WebSocket server</p>
+        
+        <div id="status" class="status info">
+            Ready to test React connection
+        </div>
+        
+        <div>
+            <button class="test-btn" onclick="testReactConnection()">Test React Connection</button>
+            <button class="test-btn" onclick="openReactApp()">Open React App</button>
+        </div>
+        
+        <div class="log" id="log">
+            <div>Ready to test React connection...</div>
+        </div>
+    </div>
+
+    <script>
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+        
+        function addLog(message) {
+            const logEl = document.getElementById('log');
+            const logEntry = document.createElement('div');
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(logEntry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        async function testReactConnection() {
+            try {
+                addLog('🧪 Testing React connection...');
+                updateStatus('Testing connection...', 'info');
+                
+                // Test server health
+                const healthResponse = await fetch('http://localhost:5000/api/webrtc/health');
+                const healthData = await healthResponse.json();
+                addLog(`✅ Server health: ${healthData.status}`);
+                addLog(`📊 Active connections: ${healthData.active_connections}`);
+                
+                // Test WebSocket connection
+                const meetingId = 'test-react-' + Math.random().toString(36).substring(2, 15);
+                const userId = 'react-user-' + Math.random().toString(36).substring(2, 15);
+                const wsUrl = `ws://localhost:5000/api/webrtc/ws/${meetingId}/${userId}`;
+                
+                addLog(`🔌 Testing WebSocket: ${wsUrl}`);
+                
+                const websocket = new WebSocket(wsUrl);
+                
+                websocket.onopen = () => {
+                    addLog('✅ WebSocket connected successfully!');
+                    updateStatus('✅ React connection test passed!', 'success');
+                    websocket.close();
+                };
+                
+                websocket.onmessage = (event) => {
+                    const message = JSON.parse(event.data);
+                    addLog(`📨 Received: ${message.type} - ${message.message}`);
+                };
+                
+                websocket.onerror = (error) => {
+                    addLog(`❌ WebSocket error: ${error}`);
+                    updateStatus('❌ React connection test failed', 'error');
+                };
+                
+                websocket.onclose = (event) => {
+                    addLog(`🔌 WebSocket closed: ${event.code}`);
+                };
+                
+            } catch (error) {
+                addLog(`❌ Error testing connection: ${error.message}`);
+                updateStatus('❌ Connection test failed', 'error');
+            }
+        }
+        
+        function openReactApp() {
+            const reactUrl = 'http://localhost:3000/video-call?meeting=806a208e';
+            addLog(`🚀 Opening React app: ${reactUrl}`);
+            window.open(reactUrl, '_blank');
+        }
+        
+        // Test connection on page load
+        window.onload = function() {
+            addLog('🎯 React connection test page loaded');
+            addLog('📡 Server should be running on http://localhost:5000');
+            addLog('⚛️ React app should be running on http://localhost:3000');
+        };
+    </script>
+</body>
+</html>

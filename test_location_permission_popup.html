@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Location Permission Popup</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 8px;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        
+        .permission-status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 6px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .permission-granted { background: #d4edda; color: #155724; }
+        .permission-denied { background: #f8d7da; color: #721c24; }
+        .permission-prompt { background: #fff3cd; color: #856404; }
+        .permission-unknown { background: #e2e3e5; color: #383d41; }
+
+        .popup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .popup-content {
+            background: white;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .popup-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .popup-body {
+            padding: 20px;
+        }
+
+        .popup-footer {
+            padding: 20px;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test Location Permission Popup</h1>
+    
+    <div class="test-section">
+        <h3>📍 Current Permission Status</h3>
+        <div id="permissionStatus" class="permission-status permission-unknown">
+            Checking permission status...
+        </div>
+        <button onclick="checkPermissionStatus()">Refresh Status</button>
+    </div>
+
+    <div class="test-section">
+        <h3>🎯 Test Permission Flow</h3>
+        <p>Test the complete location permission flow with popup management.</p>
+        
+        <button onclick="testPermissionFlow()">Test Permission Flow</button>
+        <button onclick="simulateVideoToggle()">Simulate Video Toggle</button>
+        <button onclick="resetPermission()">Reset Permission</button>
+        
+        <div id="flowResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>🔧 Manual Permission Actions</h3>
+        <p>Manually test permission actions.</p>
+        
+        <button onclick="requestPermission()">Request Permission</button>
+        <button onclick="showPermissionPopup()">Show Permission Popup</button>
+        <button onclick="hidePermissionPopup()">Hide Permission Popup</button>
+        
+        <div id="manualResult" class="result"></div>
+    </div>
+
+    <!-- Location Permission Popup -->
+    <div id="permissionPopup" class="popup-overlay hidden">
+        <div class="popup-content">
+            <div class="popup-header">
+                <div style="display: flex; align-items: center;">
+                    <span style="font-size: 24px; margin-right: 10px;">📍</span>
+                    <h3 style="margin: 0;">Location Permission Required</h3>
+                </div>
+                <button onclick="hidePermissionPopup()" style="background: none; border: none; font-size: 20px; cursor: pointer;">×</button>
+            </div>
+            
+            <div class="popup-body">
+                <div id="popupContent">
+                    <p>To provide the best experience, we need to access your location when you turn on video.</p>
+                    <p style="color: #666; font-size: 14px;">This helps us track your location for the consultation.</p>
+                    
+                    <div style="background: #e3f2fd; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                        <h4 style="margin: 0 0 10px 0; color: #1976d2;">Why do we need location?</h4>
+                        <ul style="margin: 0; padding-left: 20px; color: #1976d2;">
+                            <li>Verify your location for the consultation</li>
+                            <li>Provide location-based services</li>
+                            <li>Ensure accurate medical records</li>
+                            <li>Improve service quality</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="popup-footer">
+                <button onclick="hidePermissionPopup()" style="background: #6c757d;">Skip for Now</button>
+                <button onclick="requestPermissionFromPopup()" id="allowButton" style="background: #007bff;">Allow Location Access</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let permissionState = 'unknown';
+        let hasShownPopup = false;
+
+        // Check permission status
+        async function checkPermissionStatus() {
+            const statusDiv = document.getElementById('permissionStatus');
+            statusDiv.textContent = 'Checking permission status...';
+            statusDiv.className = 'permission-status permission-unknown';
+
+            if (!navigator.geolocation) {
+                permissionState = 'denied';
+                statusDiv.textContent = 'Geolocation not supported';
+                statusDiv.className = 'permission-status permission-denied';
+                return;
+            }
+
+            try {
+                await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(
+                        resolve,
+                        reject,
+                        { timeout: 1000, maximumAge: 0 }
+                    );
+                });
+                
+                permissionState = 'granted';
+                statusDiv.textContent = '✅ Location permission granted';
+                statusDiv.className = 'permission-status permission-granted';
+            } catch (error) {
+                if (error.code === error.PERMISSION_DENIED) {
+                    permissionState = 'denied';
+                    statusDiv.textContent = '❌ Location permission denied';
+                    statusDiv.className = 'permission-status permission-denied';
+                } else {
+                    permissionState = 'prompt';
+                    statusDiv.textContent = '⚠️ Location permission needed';
+                    statusDiv.className = 'permission-status permission-prompt';
+                }
+            }
+        }
+
+        // Request permission
+        async function requestPermission() {
+            const resultDiv = document.getElementById('manualResult');
+            resultDiv.textContent = 'Requesting location permission...';
+            resultDiv.className = 'result info';
+
+            try {
+                const position = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(
+                        resolve,
+                        reject,
+                        {
+                            enableHighAccuracy: true,
+                            timeout: 10000,
+                            maximumAge: 0
+                        }
+                    );
+                });
+
+                permissionState = 'granted';
+                resultDiv.textContent = `✅ Permission granted!\n\nLatitude: ${position.coords.latitude}\nLongitude: ${position.coords.longitude}\nAccuracy: ${position.coords.accuracy} meters`;
+                resultDiv.className = 'result success';
+                
+                // Update status
+                checkPermissionStatus();
+                
+            } catch (error) {
+                if (error.code === error.PERMISSION_DENIED) {
+                    permissionState = 'denied';
+                    resultDiv.textContent = '❌ Permission denied by user';
+                    resultDiv.className = 'result error';
+                } else {
+                    resultDiv.textContent = `❌ Error: ${error.message}`;
+                    resultDiv.className = 'result error';
+                }
+                
+                // Update status
+                checkPermissionStatus();
+            }
+        }
+
+        // Show permission popup
+        function showPermissionPopup() {
+            const popup = document.getElementById('permissionPopup');
+            popup.classList.remove('hidden');
+            hasShownPopup = true;
+            
+            const resultDiv = document.getElementById('manualResult');
+            resultDiv.textContent = '📍 Permission popup shown';
+            resultDiv.className = 'result info';
+        }
+
+        // Hide permission popup
+        function hidePermissionPopup() {
+            const popup = document.getElementById('permissionPopup');
+            popup.classList.add('hidden');
+            
+            const resultDiv = document.getElementById('manualResult');
+            resultDiv.textContent = '📍 Permission popup hidden';
+            resultDiv.className = 'result info';
+        }
+
+        // Request permission from popup
+        async function requestPermissionFromPopup() {
+            const button = document.getElementById('allowButton');
+            button.textContent = 'Requesting...';
+            button.disabled = true;
+            
+            try {
+                await requestPermission();
+                hidePermissionPopup();
+            } catch (error) {
+                button.textContent = 'Allow Location Access';
+                button.disabled = false;
+            }
+        }
+
+        // Test complete permission flow
+        async function testPermissionFlow() {
+            const resultDiv = document.getElementById('flowResult');
+            resultDiv.textContent = 'Testing permission flow...';
+            resultDiv.className = 'result info';
+
+            try {
+                // Step 1: Check current permission
+                await checkPermissionStatus();
+                
+                // Step 2: If permission is needed, show popup
+                if (permissionState === 'prompt' || permissionState === 'denied') {
+                    resultDiv.textContent += '\n📍 Permission needed, showing popup...';
+                    showPermissionPopup();
+                } else if (permissionState === 'granted') {
+                    resultDiv.textContent += '\n✅ Permission already granted!';
+                    resultDiv.className = 'result success';
+                }
+                
+            } catch (error) {
+                resultDiv.textContent += `\n❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Simulate video toggle (like in the actual app)
+        async function simulateVideoToggle() {
+            const resultDiv = document.getElementById('flowResult');
+            resultDiv.textContent = '🎥 Simulating video toggle...';
+            resultDiv.className = 'result info';
+
+            try {
+                // Simulate turning on video
+                resultDiv.textContent += '\n📹 Video turned ON - attempting to save location...';
+                
+                // Try to get location (like the actual app does)
+                try {
+                    const position = await new Promise((resolve, reject) => {
+                        navigator.geolocation.getCurrentPosition(
+                            resolve,
+                            reject,
+                            { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+                        );
+                    });
+                    
+                    resultDiv.textContent += `\n✅ Location saved successfully!\nLatitude: ${position.coords.latitude}\nLongitude: ${position.coords.longitude}`;
+                    resultDiv.className = 'result success';
+                    
+                } catch (locationError) {
+                    if (locationError.code === locationError.PERMISSION_DENIED) {
+                        resultDiv.textContent += '\n📍 Location permission denied - showing permission popup';
+                        resultDiv.className = 'result warning';
+                        showPermissionPopup();
+                    } else {
+                        resultDiv.textContent += `\n❌ Location error: ${locationError.message}`;
+                        resultDiv.className = 'result error';
+                    }
+                }
+                
+            } catch (error) {
+                resultDiv.textContent += `\n❌ Error: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Reset permission (for testing)
+        function resetPermission() {
+            permissionState = 'unknown';
+            hasShownPopup = false;
+            hidePermissionPopup();
+            
+            const resultDiv = document.getElementById('flowResult');
+            resultDiv.textContent = '🔄 Permission state reset';
+            resultDiv.className = 'result info';
+            
+            checkPermissionStatus();
+        }
+
+        // Initialize
+        window.onload = function() {
+            console.log('🧪 Location Permission Popup Test Page Loaded');
+            checkPermissionStatus();
+            
+            // Auto-show popup if permission is needed (like in the actual app)
+            setTimeout(() => {
+                if (permissionState === 'prompt' && !hasShownPopup) {
+                    console.log('📍 Auto-showing permission popup');
+                    showPermissionPopup();
+                }
+            }, 2000);
+        };
+    </script>
+</body>
+</html>

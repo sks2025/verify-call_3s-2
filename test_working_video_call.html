@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Working Video Call Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+        }
+        .container {
+            background: #2a2a2a;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .video-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .video-box {
+            background: #333;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+        video {
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            background: #000;
+            border-radius: 8px;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .start-btn { background: #4CAF50; color: white; }
+        .stop-btn { background: #f44336; color: white; }
+        .join-btn { background: #2196F3; color: white; }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .success { background: #4CAF50; }
+        .error { background: #f44336; }
+        .info { background: #2196F3; }
+        .log {
+            background: #1a1a1a;
+            border: 1px solid #444;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 20px 0;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .chat {
+            background: #333;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .chat-messages {
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid #555;
+            padding: 10px;
+            margin: 10px 0;
+            background: #1a1a1a;
+        }
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #555;
+            border-radius: 5px;
+            background: #2a2a2a;
+            color: white;
+        }
+        .chat-input button {
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 Working Video Call Test</h1>
+        <p>This page will test WebSocket connection and video call functionality</p>
+        
+        <div id="status" class="status info">
+            Ready to test video call
+        </div>
+        
+        <div class="controls">
+            <button class="start-btn" onclick="startMeeting()">Start Meeting</button>
+            <button class="join-btn" onclick="joinMeeting()">Join Meeting</button>
+            <button class="stop-btn" onclick="stopCall()">Stop Call</button>
+        </div>
+        
+        <div class="video-container">
+            <div class="video-box">
+                <h3>Your Video</h3>
+                <video id="localVideo" autoplay muted playsinline></video>
+                <div id="localStatus">Local video not started</div>
+            </div>
+            <div class="video-box">
+                <h3>Remote Video</h3>
+                <video id="remoteVideo" autoplay playsinline></video>
+                <div id="remoteStatus">Waiting for remote video</div>
+            </div>
+        </div>
+        
+        <div class="chat">
+            <h3>💬 Chat</h3>
+            <div id="chatMessages" class="chat-messages"></div>
+            <div class="chat-input">
+                <input type="text" id="messageInput" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
+                <button onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+        
+        <div class="log" id="log">
+            <div>Ready to test video call...</div>
+        </div>
+    </div>
+
+    <script>
+        let localStream = null;
+        let remoteStream = null;
+        let websocket = null;
+        let peerConnection = null;
+        let meetingId = null;
+        let userId = 'user_' + Math.random().toString(36).substring(2, 15);
+        
+        const rtcConfig = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+        
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+        
+        function addLog(message) {
+            const logEl = document.getElementById('log');
+            const logEntry = document.createElement('div');
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(logEntry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        function addChatMessage(from, message) {
+            const chatEl = document.getElementById('chatMessages');
+            const messageEl = document.createElement('div');
+            messageEl.innerHTML = `<strong>${from}:</strong> ${message}`;
+            chatEl.appendChild(messageEl);
+            chatEl.scrollTop = chatEl.scrollHeight;
+        }
+        
+        async function startMeeting() {
+            try {
+                addLog('🚀 Starting meeting...');
+                updateStatus('Starting meeting...', 'info');
+                
+                // Get local video stream
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+                
+                document.getElementById('localVideo').srcObject = localStream;
+                document.getElementById('localStatus').textContent = 'Local video active';
+                addLog('✅ Local video started');
+                
+                // Generate meeting ID
+                meetingId = 'meeting_' + Math.random().toString(36).substring(2, 15);
+                addLog(`📋 Meeting ID: ${meetingId}`);
+                
+                // Connect to WebSocket
+                await connectWebSocket();
+                
+                // Send join message
+                websocket.send(JSON.stringify({
+                    type: 'join',
+                    data: {
+                        name: 'Host',
+                        isVideoOn: true,
+                        isAudioOn: true
+                    },
+                    from: userId,
+                    meetingId: meetingId
+                }));
+                
+                updateStatus(`✅ Meeting started! ID: ${meetingId}`, 'success');
+                addLog('✅ Meeting started successfully');
+                
+            } catch (error) {
+                addLog(`❌ Error starting meeting: ${error.message}`);
+                updateStatus('❌ Failed to start meeting', 'error');
+            }
+        }
+        
+        async function joinMeeting() {
+            const meetingIdInput = prompt('Enter Meeting ID:');
+            if (!meetingIdInput) return;
+            
+            try {
+                addLog(`🔗 Joining meeting: ${meetingIdInput}`);
+                updateStatus('Joining meeting...', 'info');
+                
+                // Get local video stream
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+                
+                document.getElementById('localVideo').srcObject = localStream;
+                document.getElementById('localStatus').textContent = 'Local video active';
+                addLog('✅ Local video started');
+                
+                meetingId = meetingIdInput;
+                
+                // Connect to WebSocket
+                await connectWebSocket();
+                
+                // Send join message
+                websocket.send(JSON.stringify({
+                    type: 'join',
+                    data: {
+                        name: 'Participant',
+                        isVideoOn: true,
+                        isAudioOn: true
+                    },
+                    from: userId,
+                    meetingId: meetingId
+                }));
+                
+                updateStatus(`✅ Joined meeting: ${meetingId}`, 'success');
+                addLog('✅ Successfully joined meeting');
+                
+            } catch (error) {
+                addLog(`❌ Error joining meeting: ${error.message}`);
+                updateStatus('❌ Failed to join meeting', 'error');
+            }
+        }
+        
+        async function connectWebSocket() {
+            return new Promise((resolve, reject) => {
+                const wsUrl = `ws://localhost:5000/api/webrtc/ws/${meetingId}/${userId}`;
+                addLog(`🔌 Connecting to WebSocket: ${wsUrl}`);
+                
+                websocket = new WebSocket(wsUrl);
+                
+                websocket.onopen = () => {
+                    addLog('✅ WebSocket connected');
+                    resolve();
+                };
+                
+                websocket.onmessage = async (event) => {
+                    try {
+                        const message = JSON.parse(event.data);
+                        addLog(`📨 Received: ${message.type}`);
+                        
+                        switch (message.type) {
+                            case 'welcome':
+                                addLog(`🎉 ${message.message}`);
+                                break;
+                                
+                            case 'participant-joined':
+                                addLog(`👋 ${message.user_id} joined`);
+                                if (message.user_id !== userId) {
+                                    await createPeerConnection(message.user_id);
+                                }
+                                break;
+                                
+                            case 'offer':
+                                addLog('📥 Received offer');
+                                await handleOffer(message.from, message.data);
+                                break;
+                                
+                            case 'answer':
+                                addLog('📥 Received answer');
+                                await handleAnswer(message.data);
+                                break;
+                                
+                            case 'ice-candidate':
+                                addLog('📥 Received ICE candidate');
+                                await handleIceCandidate(message.data);
+                                break;
+                                
+                            case 'chat-message':
+                                addChatMessage(message.from, message.data.message);
+                                break;
+                        }
+                    } catch (error) {
+                        addLog(`❌ Error parsing message: ${error.message}`);
+                    }
+                };
+                
+                websocket.onclose = (event) => {
+                    addLog(`🔌 WebSocket closed: ${event.code}`);
+                };
+                
+                websocket.onerror = (error) => {
+                    addLog(`❌ WebSocket error: ${error}`);
+                    reject(error);
+                };
+            });
+        }
+        
+        async function createPeerConnection(remoteUserId) {
+            addLog(`🔗 Creating peer connection with ${remoteUserId}`);
+            
+            peerConnection = new RTCPeerConnection(rtcConfig);
+            
+            // Add local stream
+            localStream.getTracks().forEach(track => {
+                peerConnection.addTrack(track, localStream);
+            });
+            
+            // Handle remote stream
+            peerConnection.ontrack = (event) => {
+                addLog('📹 Received remote stream');
+                remoteStream = event.streams[0];
+                document.getElementById('remoteVideo').srcObject = remoteStream;
+                document.getElementById('remoteStatus').textContent = 'Remote video active';
+            };
+            
+            // Handle ICE candidates
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    websocket.send(JSON.stringify({
+                        type: 'ice-candidate',
+                        data: event.candidate,
+                        from: userId,
+                        to: remoteUserId,
+                        meetingId: meetingId
+                    }));
+                }
+            };
+            
+            // Create and send offer
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+            
+            websocket.send(JSON.stringify({
+                type: 'offer',
+                data: offer,
+                from: userId,
+                to: remoteUserId,
+                meetingId: meetingId
+            }));
+            
+            addLog('📤 Sent offer');
+        }
+        
+        async function handleOffer(from, offer) {
+            addLog(`📥 Handling offer from ${from}`);
+            
+            peerConnection = new RTCPeerConnection(rtcConfig);
+            
+            // Add local stream
+            localStream.getTracks().forEach(track => {
+                peerConnection.addTrack(track, localStream);
+            });
+            
+            // Handle remote stream
+            peerConnection.ontrack = (event) => {
+                addLog('📹 Received remote stream');
+                remoteStream = event.streams[0];
+                document.getElementById('remoteVideo').srcObject = remoteStream;
+                document.getElementById('remoteStatus').textContent = 'Remote video active';
+            };
+            
+            // Handle ICE candidates
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    websocket.send(JSON.stringify({
+                        type: 'ice-candidate',
+                        data: event.candidate,
+                        from: userId,
+                        to: from,
+                        meetingId: meetingId
+                    }));
+                }
+            };
+            
+            // Set remote description and create answer
+            await peerConnection.setRemoteDescription(offer);
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            
+            websocket.send(JSON.stringify({
+                type: 'answer',
+                data: answer,
+                from: userId,
+                to: from,
+                meetingId: meetingId
+            }));
+            
+            addLog('📤 Sent answer');
+        }
+        
+        async function handleAnswer(answer) {
+            addLog('📥 Handling answer');
+            await peerConnection.setRemoteDescription(answer);
+        }
+        
+        async function handleIceCandidate(candidate) {
+            addLog('📥 Handling ICE candidate');
+            await peerConnection.addIceCandidate(candidate);
+        }
+        
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (message && websocket) {
+                websocket.send(JSON.stringify({
+                    type: 'chat-message',
+                    data: {
+                        message: message,
+                        timestamp: new Date().toISOString()
+                    },
+                    from: userId,
+                    meetingId: meetingId
+                }));
+                
+                addChatMessage('You', message);
+                input.value = '';
+            }
+        }
+        
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+        
+        function stopCall() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+            
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            
+            if (websocket) {
+                websocket.close();
+                websocket = null;
+            }
+            
+            document.getElementById('localVideo').srcObject = null;
+            document.getElementById('remoteVideo').srcObject = null;
+            document.getElementById('localStatus').textContent = 'Local video stopped';
+            document.getElementById('remoteStatus').textContent = 'Remote video stopped';
+            
+            updateStatus('Call ended', 'info');
+            addLog('🔚 Call ended');
+        }
+        
+        // Initialize
+        window.onload = function() {
+            addLog('🎥 Video call test page loaded');
+            addLog(`👤 User ID: ${userId}`);
+        };
+    </script>
+</body>
+</html>

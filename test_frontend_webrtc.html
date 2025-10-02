@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRTC Frontend Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background: #e8f4fd;
+            border-left: 4px solid #2196F3;
+        }
+        .error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+        .success {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
+        }
+        .loading {
+            background: #fff3e0;
+            border-left-color: #ff9800;
+        }
+        .meeting-info {
+            background: #f3e5f5;
+            border-left-color: #9c27b0;
+            margin: 20px 0;
+        }
+        .link {
+            word-break: break-all;
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .copy-btn {
+            background: #4caf50;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 WebRTC Frontend Test</h1>
+        <p>Test the WebRTC meeting creation and joining functionality</p>
+        
+        <div class="status" id="status">
+            Ready to test WebRTC functionality
+        </div>
+        
+        <button class="button" onclick="testCreateMeeting()">
+            🎥 Create Meeting & Join
+        </button>
+        
+        <button class="button" onclick="testHealthCheck()">
+            🏥 Test Health Check
+        </button>
+        
+        <button class="button" onclick="testWithMockData()">
+            🧪 Test with Mock Data
+        </button>
+        
+        <div id="meetingInfo" style="display: none;">
+            <h3>Meeting Created Successfully!</h3>
+            <div class="meeting-info">
+                <p><strong>Meeting ID:</strong> <span id="meetingId"></span></p>
+                <p><strong>Patient Link:</strong></p>
+                <div class="link" id="patientLink"></div>
+                <button class="copy-btn" onclick="copyToClipboard('patientLink')">Copy</button>
+                
+                <p><strong>Doctor Link:</strong></p>
+                <div class="link" id="doctorLink"></div>
+                <button class="copy-btn" onclick="copyToClipboard('doctorLink')">Copy</button>
+                
+                <p><strong>Auto-Join Doctor:</strong></p>
+                <button class="button" onclick="joinAsDoctor()">👨‍⚕️ Join as Doctor</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8000/api/webrtc';
+        
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+        }
+        
+        function copyToClipboard(elementId) {
+            const element = document.getElementById(elementId);
+            navigator.clipboard.writeText(element.textContent).then(() => {
+                updateStatus('Link copied to clipboard!', 'success');
+            }).catch(err => {
+                updateStatus('Failed to copy link', 'error');
+            });
+        }
+        
+        async function testHealthCheck() {
+            updateStatus('Testing health check...', 'loading');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    updateStatus(`✅ Health check passed! Active connections: ${data.active_connections}`, 'success');
+                } else {
+                    updateStatus(`❌ Health check failed: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                updateStatus(`❌ Health check error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testCreateMeeting() {
+            updateStatus('Creating meeting...', 'loading');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/meetings/create`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        meeting_name: 'Test Medical Verification',
+                        user_name: 'Dr. Test User',
+                        user_email: 'doctor@test.com',
+                        is_private: false,
+                        max_participants: 10
+                    })
+                });
+                
+                if (response.ok) {
+                    const meeting = await response.json();
+                    displayMeetingInfo(meeting);
+                    updateStatus('✅ Meeting created successfully!', 'success');
+                } else {
+                    const errorText = await response.text();
+                    updateStatus(`❌ Failed to create meeting: ${response.status} - ${errorText}`, 'error');
+                }
+            } catch (error) {
+                updateStatus(`❌ Error creating meeting: ${error.message}`, 'error');
+            }
+        }
+        
+        function displayMeetingInfo(meeting) {
+            const meetingId = meeting.meeting_id;
+            const baseUrl = window.location.origin;
+            const patientLink = `${baseUrl}/video-call?meeting=${meetingId}&role=patient&claim=123`;
+            const doctorLink = `${baseUrl}/video-call?meeting=${meetingId}&role=doctor&claim=123`;
+            
+            document.getElementById('meetingId').textContent = meetingId;
+            document.getElementById('patientLink').textContent = patientLink;
+            document.getElementById('doctorLink').textContent = doctorLink;
+            document.getElementById('meetingInfo').style.display = 'block';
+        }
+        
+        function joinAsDoctor() {
+            const doctorLink = document.getElementById('doctorLink').textContent;
+            updateStatus('Redirecting to video call...', 'loading');
+            
+            setTimeout(() => {
+                window.open(doctorLink, '_blank');
+                updateStatus('✅ Opened video call in new tab!', 'success');
+            }, 1000);
+        }
+        
+        function testWithMockData() {
+            updateStatus('Testing with mock data...', 'loading');
+            
+            // Simulate a successful meeting creation
+            const mockMeeting = {
+                meeting_id: 'test123',
+                meeting_name: 'Mock Medical Verification',
+                created_by: 'Dr. Mock User',
+                status: 'active'
+            };
+            
+            setTimeout(() => {
+                displayMeetingInfo(mockMeeting);
+                updateStatus('✅ Mock meeting created successfully!', 'success');
+            }, 1000);
+        }
+        
+        // Test health check on page load
+        window.onload = function() {
+            testHealthCheck();
+        };
+    </script>
+</body>
+</html>

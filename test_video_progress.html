@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Save Progress Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 min-h-screen flex items-center justify-center">
+    <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4 shadow-xl">
+        <div class="text-center">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">Video Save Progress Test</h2>
+            
+            <div id="progressContainer" class="hidden">
+                <!-- Stage Icon -->
+                <div id="stageIcon" class="text-4xl mb-4">⏳</div>
+                
+                <!-- Progress Message -->
+                <h3 id="progressMessage" class="text-lg font-semibold mb-4 text-gray-600">
+                    Ready to save video...
+                </h3>
+                
+                <!-- Progress Bar -->
+                <div class="w-full bg-gray-200 rounded-full h-3 mb-4">
+                    <div id="progressBar" class="h-3 rounded-full transition-all duration-500 ease-out bg-gray-500" style="width: 0%"></div>
+                </div>
+                
+                <!-- Progress Percentage -->
+                <div id="progressPercentage" class="text-sm text-gray-600">
+                    0% Complete
+                </div>
+                
+                <!-- Stage Indicator -->
+                <div class="mt-4 flex justify-center space-x-2">
+                    <div id="stage1" class="w-3 h-3 rounded-full bg-gray-300"></div>
+                    <div id="stage2" class="w-3 h-3 rounded-full bg-gray-300"></div>
+                    <div id="stage3" class="w-3 h-3 rounded-full bg-gray-300"></div>
+                    <div id="stage4" class="w-3 h-3 rounded-full bg-gray-300"></div>
+                </div>
+                
+                <!-- Status Message -->
+                <div id="statusMessage" class="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-md hidden">
+                    <p id="statusText" class="text-gray-700 text-sm"></p>
+                </div>
+            </div>
+            
+            <button id="testButton" onclick="startTest()" class="mt-6 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                Test Video Save Progress
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const stages = [
+            { stage: 'processing', progress: 10, message: 'Processing video data...', icon: '🔄', color: 'blue' },
+            { stage: 'converting', progress: 30, message: 'Converting video format...', icon: '⚙️', color: 'yellow' },
+            { stage: 'uploading', progress: 60, message: 'Uploading video to server...', icon: '📤', color: 'purple' },
+            { stage: 'completed', progress: 100, message: 'Video saved successfully!', icon: '✅', color: 'green' }
+        ];
+
+        function updateProgress(stageData) {
+            const container = document.getElementById('progressContainer');
+            const stageIcon = document.getElementById('stageIcon');
+            const progressMessage = document.getElementById('progressMessage');
+            const progressBar = document.getElementById('progressBar');
+            const progressPercentage = document.getElementById('progressPercentage');
+            const statusMessage = document.getElementById('statusMessage');
+            const statusText = document.getElementById('statusText');
+
+            // Show container
+            container.classList.remove('hidden');
+
+            // Update content
+            stageIcon.textContent = stageData.icon;
+            progressMessage.textContent = stageData.message;
+            progressMessage.className = `text-lg font-semibold mb-4 text-${stageData.color}-600`;
+            progressBar.style.width = `${stageData.progress}%`;
+            progressBar.className = `h-3 rounded-full transition-all duration-500 ease-out bg-${stageData.color}-500`;
+            progressPercentage.textContent = `${stageData.progress}% Complete`;
+
+            // Update stage indicators
+            const stageIndex = stages.findIndex(s => s.stage === stageData.stage);
+            for (let i = 0; i < 4; i++) {
+                const stageElement = document.getElementById(`stage${i + 1}`);
+                if (i <= stageIndex) {
+                    stageElement.className = `w-3 h-3 rounded-full bg-${stageData.color}-500`;
+                } else {
+                    stageElement.className = 'w-3 h-3 rounded-full bg-gray-300';
+                }
+            }
+
+            // Show status message for completion or error
+            if (stageData.stage === 'completed') {
+                statusMessage.className = 'mt-4 p-3 bg-green-50 border border-green-200 rounded-md';
+                statusText.textContent = 'Video has been saved successfully! You can now continue with your session.';
+                statusText.className = 'text-green-700 text-sm';
+                statusMessage.classList.remove('hidden');
+            } else if (stageData.stage === 'error') {
+                statusMessage.className = 'mt-4 p-3 bg-red-50 border border-red-200 rounded-md';
+                statusText.textContent = 'Failed to save video. Please try again.';
+                statusText.className = 'text-red-700 text-sm';
+                statusMessage.classList.remove('hidden');
+            } else {
+                statusMessage.classList.add('hidden');
+            }
+        }
+
+        function startTest() {
+            const button = document.getElementById('testButton');
+            button.disabled = true;
+            button.textContent = 'Testing...';
+
+            let currentStage = 0;
+
+            const interval = setInterval(() => {
+                if (currentStage < stages.length) {
+                    updateProgress(stages[currentStage]);
+                    currentStage++;
+                } else {
+                    clearInterval(interval);
+                    button.disabled = false;
+                    button.textContent = 'Test Video Save Progress';
+                    
+                    // Hide progress after 3 seconds
+                    setTimeout(() => {
+                        document.getElementById('progressContainer').classList.add('hidden');
+                    }, 3000);
+                }
+            }, 1500); // 1.5 seconds between stages
+        }
+
+        // Test error scenario
+        function testError() {
+            updateProgress({
+                stage: 'error',
+                progress: 0,
+                message: 'Failed to save video. Please try again.',
+                icon: '❌',
+                color: 'red'
+            });
+        }
+    </script>
+</body>
+</html>
